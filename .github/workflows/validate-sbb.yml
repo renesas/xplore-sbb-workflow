@@ -29,5 +29,5 @@ jobs:
         env:
           VALIDATION_PATH: ${{ inputs.validation_path }}
         run: |
-          bash .validation-tools/scripts/validate-sbb-directory.sh \
+          bash .validation-tools/.github/scripts/validate-sbb-directory.sh \
             "$VALIDATION_PATH"
