@@ -1,4 +1,4 @@
-name: Shared SBB Validation
+name: "🔍 SBB Validation"
 
 on:
   workflow_call:
