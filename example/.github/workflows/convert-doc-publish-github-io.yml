@@ -1,33 +1,44 @@
 # Install in each SBB repository at .github/workflows/build-deploy-github-page.yml
+# SBB repository entry point for GitHub Pages documentation publishing.
+# Delegates building, validation and deployment to the central reusable workflow.
+# Install as .github/workflows/build-deploy-github-page.yml in each SBB repository.
 name: "🌐 Build and Deploy GitHub Page"
 
 on:
+  # Automatically publish when documentation or this caller workflow changes on main.
   push:
     branches: [main]
     paths:
       - 'docs/**'
       - 'doc/**'
       - '.github/workflows/build-deploy-github-page.yml'
+  # Also allow an operator to publish a selected revision manually.
   workflow_dispatch:
     inputs:
+      # Optional branch or full SHA; when blank use the triggering revision.
       source_ref:
         description: 'Branch or commit SHA to publish (leave blank to use the selected branch/commit)'
         required: false
         type: string
         default: ''
+      # Optional homepage path under docs/ or doc/; central workflow selects
+      # the only Markdown file automatically when exactly one exists.
       homepage_md:
         description: 'Optional Markdown homepage (e.g. docs/README.md)'
         required: false
         type: string
         default: ''        
+# Permissions required by the called workflow for Pages deployment.
 permissions:
   contents: read
   pages: write
   id-token: write
 
 jobs:
+  # Run the centrally maintained implementation instead of duplicating it.
   publish:
     uses: renesas/xplore-sbb-workflow/.github/workflows/build-deploy-github-page.yml@main
+      # Forward the manual inputs; fall back to the event commit SHA.
     with:
       homepage_md: ${{ inputs.homepage_md || '' }}
       source_ref: ${{ inputs.source_ref || github.sha }}
