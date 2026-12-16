@@ -9,7 +9,7 @@ The SBB repository owns its content and documentation review. The central reposi
 | SBB workflow | Central reusable workflow | Purpose |
 | --- | --- | --- |
 | `.github/workflows/repo-validate.yml` | `.github/workflows/validate-sbb.yml` | Validate an SBB directory before submission, or on PR/push. |
-| `.github/workflows/build-deploy-github-page.yml` | `.github/workflows/build-deploy-github-page.yml` | Build a single documentation homepage and deploy it to the **SBB repository's** GitHub Pages site. |
+| `.github/workflows/convert-doc-publish-github-io.yml` | `.github/workflows/build-deploy-github-page.yml` | Build a single documentation homepage and deploy it to the **SBB repository's** GitHub Pages site. |
 
 Both SBB workflows call `renesas/xplore-sbb-workflow` using `jobs.<job_id>.uses`; they do not copy the central validation script or documentation builder.
 
@@ -18,7 +18,7 @@ Both SBB workflows call `renesas/xplore-sbb-workflow` using `jobs.<job_id>.uses`
 1. Create `.github/workflows/` on the default branch (normally `main`).
 2. Add the two **caller** files in the `example` directory in this repo, using these exact names:
    - `repo-validate.yml` (the updated SBB validation caller)
-   - `build-deploy-github-page.yml` (the SBB Pages caller with `source_ref`)
+   - `convert-doc-publish-github-io.yml` (the SBB Pages caller with `source_ref`)
 3. Confirm each caller references the corresponding central reusable workflow at `renesas/xplore-sbb-workflow/.github/workflows/<name>.yml@main`.
 4. Under **Settings → Actions → General**, allow the repository to use the required reusable workflows/actions. If the central repository is private, its **Settings → Actions → General → Access** must allow access from the SBB repository, and the central checkout steps need suitable read credentials.
 5. Keep the caller workflows on the default branch to expose **Actions → Run workflow**.
