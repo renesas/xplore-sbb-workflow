@@ -1,26 +1,37 @@
 # Central reusable workflow in renesas/xplore-sbb-workflow.
 # SBB content is checked out at source_ref; CSS comes from central docs/.
+# Reusable workflow: build and publish an SBB documentation homepage to GitHub Pages.
+# The caller supplies an optional Markdown homepage and source branch/commit.
+# Documentation assets come from doc/ or docs/; the shared stylesheet comes
+# from renesas/xplore-sbb-workflow. Requires GitHub Pages enabled for the caller.
 name: "Build and Deploy Github Page"
 on:
+  # Called by a workflow in an SBB repository; not triggered independently.
   workflow_call:
     inputs:
+    # Relative path to the homepage Markdown under doc/ or docs/.
+    # Required when more than one Markdown file exists.
       homepage_md:
         required: false
         type: string
         default: ''
+    # Optional branch or full SHA; empty selects the caller event SHA.
       source_ref:
         description: 'SBB branch name or full commit SHA'
         required: false
         type: string
         default: ''
+# Minimum permissions for reading source and publishing Pages via OIDC.
 permissions:
   contents: read
   pages: write
   id-token: write
+# Avoid concurrent Pages deployments for the same calling repository.
 concurrency:
   group: pages-${{ github.repository }}
   cancel-in-progress: false
 jobs:
+  # Generate the site, check output and links, then upload the Pages artifact.
   build:
     runs-on: ubuntu-latest
     steps:
@@ -36,6 +47,8 @@ jobs:
           ref: main
           path: .central-pages-tools
           persist-credentials: false
+    # Select the homepage, copy documentation assets, apply the shared CSS,
+      # and normalize local image references before Jekyll renders index.md.
       - name: Prepare Jekyll source
         shell: bash
         env:
@@ -134,6 +147,8 @@ jobs:
           source: ./.pages-source
           destination: ./_site
 
+    # Fail early if index.html, the CSS, copied assets, or local image links
+      # are missing from the generated site. External links are not checked.
       - name: Verify generated page, assets, and image references
         shell: bash
         run: |
@@ -194,6 +209,7 @@ jobs:
         with:
           path: ./_site
 
+  # Publish only after the build and validation job succeeds.
   deploy:
     needs: build
     runs-on: ubuntu-latest
