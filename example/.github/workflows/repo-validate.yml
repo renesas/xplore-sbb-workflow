@@ -1,33 +1,46 @@
+# SBB repository validation entry point.
+# Calls the shared Xplore SBB validation workflow against this repository root.
 name: "🛡️Validate Repository"
 
 on:
+  # Validate proposed changes on pull requests.
   pull_request:
+  # Validate changes pushed to main.
   push:
     branches:
       - main
+  # Allow manual validation of a selected branch or full commit SHA.
   workflow_dispatch:
     inputs:
+      # Optional branch to validate; used when no commit SHA is provided.
       branch:
         description: 'Optional SBB branch to validate (leave blank for triggering commit)'
         required: false
         type: string
         default: ''
+      # Optional full commit SHA; takes precedence over branch.
       commit_sha:
         description: 'Optional full SBB commit SHA (overrides branch)'
         required: false
         type: string
         default: ''
 
+# Read-only access is sufficient for the validation caller.
 permissions:
   contents: read
 
+# Cancel an older run for the same PR or ref when a new run starts.
 concurrency:
   group: repo-validation-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # Delegate validation to the central workflow, targeting repository root.
+  # Revision precedence: commit_sha > branch > triggering commit SHA.
+  # Automatic push and PR runs retain their triggering revision.
   validate:
     name: Validate SBB directory
     uses: renesas/xplore-sbb-workflow/.github/workflows/validate-sbb.yml@main
     with:
       validation_path: "."
+      source_ref: ${{ inputs.commit_sha || inputs.branch || github.sha }}
