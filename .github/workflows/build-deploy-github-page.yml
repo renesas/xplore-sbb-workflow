@@ -1,96 +1,17 @@
-# =============================================================================
-# GitHub Pages documentation workflow - Usage Notes
-# =============================================================================
-# Purpose:
-#   Build and deploy a single documentation homepage (index.html) from one
-#   Markdown file located under docs/ or doc/, using Jekyll and GitHub Pages.
-#
-# Setup:
-#   1. Save this workflow as .github/workflows/build-deploy-doc-page.yml.
-#   2. Place the Markdown source in docs/ or doc/ (subfolders are supported).
-#   3. Place a nonempty xplore-doc-style.css at the root of the SAME folder
-#      (docs/ or doc/) that contains the selected Markdown file.
-#   4. Enable GitHub Pages with the source set to GitHub Actions in repository
-#      Settings > Pages.
-#
-# Markdown selection:
-#   - Leave HOMEPAGE_MD blank to select automatically when exactly one .md or
-#     .markdown file exists across docs/ and doc/ (including subfolders).
-#   - If multiple Markdown files exist, set HOMEPAGE_MD to the desired path,
-#     for example 'docs/README.md' or 'doc/guides/overview.md'.
-#   - A manual Actions > Run workflow execution can override HOMEPAGE_MD using
-#     the optional homepage_md input.
-#   - Only the selected Markdown file becomes index.html; other Markdown files
-#     are not published as separate HTML pages.
-#
-# Assets and links:
-#   - Images and other non-Markdown assets are copied from the selected source
-#     root (docs/ or doc/) with their directory structure preserved.
-#   - Relative image paths in Markdown are normalized for the site homepage,
-#     including legacy ../docs/images/... references where resolvable.
-#   - The build checks for index.html, the required CSS, copied assets, and
-#     local image references. Missing files cause the build to fail.
-#   - Links to other .md pages will not work as HTML pages in this single-page
-#     workflow; use anchors or external URLs instead.
-#
-# Triggers and deployment:
-#   - Pushes to main affecting docs/** or doc/** trigger a build.
-#   - workflow_dispatch supports manual runs.
-#   - The build uploads the generated _site/ artifact, then deploys it using
-#     GitHub Pages. A failed build prevents deployment.
-#
-# Note:
-#   The push path filter below must match this workflow's actual filename
-#   for edits to the workflow itself to trigger a build automatically.
-# =============================================================================
-
-name: "🌐 Build and Deploy GitHub Page"
-
-on:
-  push:
-    # Change 'main' to the branch that should trigger automatic deployment.
-    # For multiple branches, list them here, e.g., [main, develop].
-    # Manual workflow_dispatch runs are not restricted by this push filter.
-    branches: [main]
-    paths:
-      - 'docs/**'
-      - 'doc/**'
-      - '.github/workflows/build-deploy-github-page.yml'
-  workflow_dispatch:
-    inputs:
-      homepage_md:
-        description: 'Optional Markdown homepage source, e.g. docs/README.md or doc/guide.md'
-        required: false
-        type: string
-        default: ''
-
-env:
-  # Specify the Markdown source file (e.g., 'docs/README.md').
-  # Leave blank to automatically select the only Markdown file under doc/ or docs/.
-  HOMEPAGE_MD: ''
-
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: github-pages
-  cancel-in-progress: false
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
+# Central reusable workflow in renesas/xplore-sbb-workflow.
+# Call from an SBB repository using jobs.<id>.uses.
+# Builds the caller's docs/ or doc/ and deploys Pages to the caller repository.
+# Requires GitHub Pages source = GitHub Actions in the caller repository.
+# Multiple Markdown files require homepage_md to select one.
+# Requires nonempty xplore-doc-style.css in the selected docs/ or doc/ root.
+name: "Build and Deploy Github Page"
         uses: actions/checkout@v6
         with:
           submodules: false
-
       - name: Prepare Jekyll source
         shell: bash
         env:
-          MANUAL_HOMEPAGE_MD: ${{ inputs.homepage_md || '' }}
+          MANUAL_HOMEPAGE_MD: ${{ inputs.homepage_md }}
         run: |
           set -euo pipefail
           python3 - <<'PYCODE'
@@ -103,7 +24,7 @@ jobs:
           roots = [Path(p).resolve() for p in ('docs', 'doc') if Path(p).is_dir()]
           files = sorted(p for root in roots for p in root.rglob('*')
                          if p.is_file() and p.suffix.lower() in ('.md', '.markdown'))
-          chosen = (os.environ.get('MANUAL_HOMEPAGE_MD') or os.environ.get('HOMEPAGE_MD') or '').strip()
+          chosen = (os.environ.get('MANUAL_HOMEPAGE_MD') or '').strip()
           if chosen:
               selected = Path(chosen).resolve()
               if not any(selected.is_relative_to(r) for r in roots) or selected not in files:
@@ -111,7 +32,7 @@ jobs:
           elif len(files) == 1:
               selected = files[0]
           else:
-              raise SystemExit(f'::error::Expected exactly one Markdown file under doc/ or docs/; found {len(files)}. Set HOMEPAGE_MD or the manual homepage_md input to select one.')
+              raise SystemExit(f'::error::Expected exactly one Markdown file under doc/ or docs/; found {len(files)}. Set the homepage_md input to select one.')
 
           source = next(r for r in roots if selected.is_relative_to(r))
           stylesheet = source / 'xplore-doc-style.css'
