@@ -8,9 +8,10 @@ if [[ $# -ne 1 || ! -d "$1" ]]; then
   exit 2
 fi
 
-INDEX_EXISTS="$(find "$SUBMODULE_DIR" -name "index.html" | wc -l)"
-if [[ $INDEX_EXISTS == 0 ]]; then
-  echo "$BASENAME doesn't have an index.html file."
+INDEX_EXISTS="$(find "$SUBMODULE_DIR" -type f -name "index.html" | wc -l)"
+WORKFLOW_FILE="$SUBMODULE_DIR/.github/workflows/build-deploy-github-page.yml"
+if [[ $INDEX_EXISTS -eq 0 && ! -f "$WORKFLOW_FILE" ]]; then
+  echo "$BASENAME doesn't have either an index.html or a .github/workflows/build-deploy-github-page.yml file."
   status=1
 fi
 
