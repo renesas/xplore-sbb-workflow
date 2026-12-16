@@ -16,7 +16,7 @@ Both SBB workflows call `renesas/xplore-sbb-workflow` using `jobs.<job_id>.uses`
 ## 2. One-time setup in the SBB repository
 
 1. Create `.github/workflows/` on the default branch (normally `main`).
-2. Add the two **caller** files, using these exact names:
+2. Add the two **caller** files in the `example` directory in this repo, using these exact names:
    - `repo-validate.yml` (the updated SBB validation caller)
    - `build-deploy-github-page.yml` (the SBB Pages caller with `source_ref`)
 3. Confirm each caller references the corresponding central reusable workflow at `renesas/xplore-sbb-workflow/.github/workflows/<name>.yml@main`.
