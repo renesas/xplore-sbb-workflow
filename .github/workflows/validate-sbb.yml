@@ -1,0 +1,33 @@
+name: Shared SBB Validation
+
+on:
+  workflow_call:
+    inputs:
+      validation_path:
+        description: Directory to validate
+        required: false
+        type: string
+        default: "."
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout calling repository
+        uses: actions/checkout@v4
+
+      - name: Checkout central validation repository
+        uses: actions/checkout@v4
+        with:
+          repository: renesas/xplore-sbb-workflow
+          ref: main
+          path: .validation-tools
+
+      - name: Run SBB validation
+        shell: bash
+        env:
+          VALIDATION_PATH: ${{ inputs.validation_path }}
+        run: |
+          bash .validation-tools/scripts/validate-sbb-directory.sh \
+            "$VALIDATION_PATH"
