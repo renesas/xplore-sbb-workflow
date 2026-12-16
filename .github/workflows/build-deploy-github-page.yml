@@ -1,0 +1,256 @@
+# =============================================================================
+# GitHub Pages documentation workflow - Usage Notes
+# =============================================================================
+# Purpose:
+#   Build and deploy a single documentation homepage (index.html) from one
+#   Markdown file located under docs/ or doc/, using Jekyll and GitHub Pages.
+#
+# Setup:
+#   1. Save this workflow as .github/workflows/build-deploy-doc-page.yml.
+#   2. Place the Markdown source in docs/ or doc/ (subfolders are supported).
+#   3. Place a nonempty xplore-doc-style.css at the root of the SAME folder
+#      (docs/ or doc/) that contains the selected Markdown file.
+#   4. Enable GitHub Pages with the source set to GitHub Actions in repository
+#      Settings > Pages.
+#
+# Markdown selection:
+#   - Leave HOMEPAGE_MD blank to select automatically when exactly one .md or
+#     .markdown file exists across docs/ and doc/ (including subfolders).
+#   - If multiple Markdown files exist, set HOMEPAGE_MD to the desired path,
+#     for example 'docs/README.md' or 'doc/guides/overview.md'.
+#   - A manual Actions > Run workflow execution can override HOMEPAGE_MD using
+#     the optional homepage_md input.
+#   - Only the selected Markdown file becomes index.html; other Markdown files
+#     are not published as separate HTML pages.
+#
+# Assets and links:
+#   - Images and other non-Markdown assets are copied from the selected source
+#     root (docs/ or doc/) with their directory structure preserved.
+#   - Relative image paths in Markdown are normalized for the site homepage,
+#     including legacy ../docs/images/... references where resolvable.
+#   - The build checks for index.html, the required CSS, copied assets, and
+#     local image references. Missing files cause the build to fail.
+#   - Links to other .md pages will not work as HTML pages in this single-page
+#     workflow; use anchors or external URLs instead.
+#
+# Triggers and deployment:
+#   - Pushes to main affecting docs/** or doc/** trigger a build.
+#   - workflow_dispatch supports manual runs.
+#   - The build uploads the generated _site/ artifact, then deploys it using
+#     GitHub Pages. A failed build prevents deployment.
+#
+# Note:
+#   The push path filter below must match this workflow's actual filename
+#   for edits to the workflow itself to trigger a build automatically.
+# =============================================================================
+
+name: "🌐 Build and Deploy GitHub Page"
+
+on:
+  push:
+    # Change 'main' to the branch that should trigger automatic deployment.
+    # For multiple branches, list them here, e.g., [main, develop].
+    # Manual workflow_dispatch runs are not restricted by this push filter.
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'doc/**'
+      - '.github/workflows/build-deploy-github-page.yml'
+  workflow_dispatch:
+    inputs:
+      homepage_md:
+        description: 'Optional Markdown homepage source, e.g. docs/README.md or doc/guide.md'
+        required: false
+        type: string
+        default: ''
+
+env:
+  # Specify the Markdown source file (e.g., 'docs/README.md').
+  # Leave blank to automatically select the only Markdown file under doc/ or docs/.
+  HOMEPAGE_MD: ''
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          submodules: false
+
+      - name: Prepare Jekyll source
+        shell: bash
+        env:
+          MANUAL_HOMEPAGE_MD: ${{ inputs.homepage_md || '' }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PYCODE'
+          import os
+          import re
+          import shutil
+          from pathlib import Path
+          from urllib.parse import urlsplit
+
+          roots = [Path(p).resolve() for p in ('docs', 'doc') if Path(p).is_dir()]
+          files = sorted(p for root in roots for p in root.rglob('*')
+                         if p.is_file() and p.suffix.lower() in ('.md', '.markdown'))
+          chosen = (os.environ.get('MANUAL_HOMEPAGE_MD') or os.environ.get('HOMEPAGE_MD') or '').strip()
+          if chosen:
+              selected = Path(chosen).resolve()
+              if not any(selected.is_relative_to(r) for r in roots) or selected not in files:
+                  raise SystemExit(f'::error::Homepage Markdown not found under doc/ or docs/: {chosen}')
+          elif len(files) == 1:
+              selected = files[0]
+          else:
+              raise SystemExit(f'::error::Expected exactly one Markdown file under doc/ or docs/; found {len(files)}. Set HOMEPAGE_MD or the manual homepage_md input to select one.')
+
+          source = next(r for r in roots if selected.is_relative_to(r))
+          stylesheet = source / 'xplore-doc-style.css'
+          if not stylesheet.is_file() or not stylesheet.stat().st_size:
+              raise SystemExit(f'::error::Missing or empty {stylesheet.relative_to(Path.cwd())}')
+
+          site = Path('.pages-source').resolve()
+          if site.exists():
+              shutil.rmtree(site)
+          shutil.copytree(source, site)
+          # Only the selected Markdown is published; retain every other asset.
+          for path in site.rglob('*'):
+              if path.is_file() and path.suffix.lower() in ('.md', '.markdown'):
+                  path.unlink()
+          (site / '_layouts').mkdir(exist_ok=True)
+          (site / '_config.yml').write_text('markdown: kramdown\nkramdown:\n  input: GFM\n', encoding='utf-8')
+          (site / '_layouts/default.html').write_text('''<!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>{{ page.title | default: site.title | default: 'Documentation' | escape }}</title>
+            <link rel="stylesheet" href="{{ '/xplore-doc-style.css' | relative_url }}">
+          </head>
+          <body>{{ content }}</body>
+          </html>
+          ''', encoding='utf-8')
+
+          image_ext = {'.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.avif', '.bmp'}
+          def normalize(url):
+              parsed = urlsplit(url)
+              if parsed.scheme or parsed.netloc or url.startswith(('/', '#')) or Path(parsed.path).suffix.lower() not in image_ext:
+                  return url
+              resolved = (selected.parent / parsed.path).resolve()
+              if not resolved.is_relative_to(source):
+                  # Supports legacy references such as ../docs/images/picture.jpg.
+                  for root in roots:
+                      if resolved.is_relative_to(root):
+                          resolved = source / resolved.relative_to(root)
+                          break
+              if not resolved.is_relative_to(source):
+                  return url
+              result = resolved.relative_to(source).as_posix()
+              return result + ('?' + parsed.query if parsed.query else '') + ('#' + parsed.fragment if parsed.fragment else '')
+
+          text = selected.read_text(encoding='utf-8')
+          match = re.match(r'\A---\r?\n(.*?)\r?\n---\s*\n', text, re.S)
+          front = match.group(1) if match else ''
+          if match:
+              text = text[match.end():]
+          text = re.sub(r'(!?\[[^\]\n]*\]\(\s*<?)([^\s)>]+)',
+                        lambda m: m.group(1) + normalize(m.group(2)), text)
+          text = re.sub(r'(?m)^(\s*\[[^\]]+\]:\s*<?)([^\s>]+)',
+                        lambda m: m.group(1) + normalize(m.group(2)), text)
+          text = re.sub(r'''((?:src|href)\s*=\s*["'])([^"']+)''',
+                        lambda m: m.group(1) + normalize(m.group(2)), text, flags=re.I)
+          front = re.sub(r'(?m)^layout\s*:.*$', '', front)
+          front = re.sub(r'(?m)^css_path\s*:.*$', '', front)
+          (site / 'index.md').write_text('---\n' + front.strip() + '\nlayout: default\n---\n\n' + text, encoding='utf-8')
+          print(f'Homepage source: {selected.relative_to(Path.cwd())}')
+          print(f'Copied assets from: {source.relative_to(Path.cwd())}')
+          PYCODE
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6
+
+      - name: Build website with Jekyll
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./.pages-source
+          destination: ./_site
+
+      - name: Verify generated page, assets, and image references
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s _site/index.html
+          test -s _site/xplore-doc-style.css
+          python3 - <<'PYCODE'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import urlsplit, unquote
+          import os
+
+          site = Path('_site').resolve()
+          source = Path('.pages-source').resolve()
+          errors = []
+          for asset in source.rglob('*'):
+              if not asset.is_file() or asset.suffix.lower() in ('.md', '.markdown') or '_layouts' in asset.parts or asset.name == '_config.yml':
+                  continue
+              if not (site / asset.relative_to(source)).is_file():
+                  errors.append(f'Missing published asset: {asset.relative_to(source)}')
+          class Links(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.refs = []
+              def handle_starttag(self, tag, attrs):
+                  a = dict(attrs)
+                  if tag == 'img' and a.get('src'):
+                      self.refs.append(a['src'])
+                  if tag == 'a' and a.get('href') and urlsplit(a['href']).path.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.avif', '.bmp')):
+                      self.refs.append(a['href'])
+                  if tag == 'link' and 'stylesheet' in a.get('rel', '').split() and a.get('href'):
+                      self.refs.append(a['href'])
+          repo = os.environ.get('GITHUB_REPOSITORY', '').split('/')[-1]
+          parser = Links()
+          parser.feed((site / 'index.html').read_text(encoding='utf-8'))
+          for ref in parser.refs:
+              parsed = urlsplit(ref)
+              if parsed.scheme or parsed.netloc or not parsed.path:
+                  continue
+              path = unquote(parsed.path)
+              if path.startswith('/'):
+                  prefix = '/' + repo + '/'
+                  path = path[len(prefix):] if repo and path.startswith(prefix) else path.lstrip('/')
+                  target = (site / path).resolve()
+              else:
+                  target = (site / path).resolve()
+              if not target.is_relative_to(site) or not target.is_file():
+                  errors.append(f'Broken reference in index.html: {ref}')
+          for error in errors:
+              print(f'::error::{error}')
+          if errors:
+              raise SystemExit(1)
+          print('Validated homepage, stylesheet, assets and image references.')
+          PYCODE
+
+      - name: Upload generated website
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ./_site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
