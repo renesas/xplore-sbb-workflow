@@ -1,25 +1,25 @@
-# Reusable workflow for renesas/xplore-sbb-workflow.
-# The stylesheet is maintained at docs/xplore-doc-style.css in this central repository.
+# Central reusable workflow in renesas/xplore-sbb-workflow.
+# SBB content is checked out at source_ref; CSS comes from central docs/.
 name: "Build and Deploy Github Page"
-
 on:
   workflow_call:
     inputs:
       homepage_md:
-        description: "Optional Markdown homepage under docs/ or doc/"
         required: false
         type: string
-        default: ""
-
+        default: ''
+      source_ref:
+        description: 'SBB branch name or full commit SHA'
+        required: false
+        type: string
+        default: ''
 permissions:
   contents: read
   pages: write
   id-token: write
-
 concurrency:
   group: pages-${{ github.repository }}
   cancel-in-progress: false
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -28,6 +28,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           submodules: false
+          ref: ${{ inputs.source_ref || github.sha }}
       - name: Checkout central stylesheet
         uses: actions/checkout@v6
         with:
@@ -64,13 +65,12 @@ jobs:
           source = next(r for r in roots if selected.is_relative_to(r))
           stylesheet = Path('.central-pages-tools/docs/xplore-doc-style.css').resolve()
           if not stylesheet.is_file() or not stylesheet.stat().st_size:
-              raise SystemExit('::error::Missing or empty central stylesheet: docs/xplore-doc-style.css in renesas/xplore-sbb-workflow')
+              raise SystemExit('::error::Missing central docs/xplore-doc-style.css in renesas/xplore-sbb-workflow')
 
           site = Path('.pages-source').resolve()
           if site.exists():
               shutil.rmtree(site)
           shutil.copytree(source, site)
-          # Always use the centrally maintained CSS, even if the SBB has a local copy.
           shutil.copy2(stylesheet, site / 'xplore-doc-style.css')
           # Only the selected Markdown is published; retain every other asset.
           for path in site.rglob('*'):
