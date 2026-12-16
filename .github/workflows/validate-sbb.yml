@@ -3,6 +3,11 @@ name: "🔍 SBB Validation"
 on:
   workflow_call:
     inputs:
+      source_ref:
+        description: 'Branch or commit SHA to validate (blank uses triggering SHA)'
+        required: false
+        type: string
+        default: ''
       validation_path:
         description: Directory to validate
         required: false
@@ -16,6 +21,8 @@ jobs:
     steps:
       - name: Checkout calling repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref || github.sha }}
 
       - name: Checkout central validation repository
         uses: actions/checkout@v4
@@ -24,6 +31,13 @@ jobs:
           ref: main
           path: .validation-tools
 
+      - name: Verify validation script
+        shell: bash
+        run: |
+          test -f .validation-tools/.github/scripts/validate-sbb-directory.sh || {
+            echo "::error::Missing central validation script at .github/scripts/validate-sbb-directory.sh"
+            exit 1
+          }
       - name: Run SBB validation
         shell: bash
         env:
