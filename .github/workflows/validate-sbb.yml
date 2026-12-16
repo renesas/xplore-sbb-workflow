@@ -1,19 +1,26 @@
+# Reusable SBB validation workflow for individual SBB repositories and
+# selected SBB directories in the Xplore parent repository.
+# Validation rules live in the shared validate-sbb-directory.sh script.
 name: "🔍 SBB Validation"
 
 on:
+  # The calling workflow supplies the revision and directory to validate.
   workflow_call:
     inputs:
+    # Optional branch or commit SHA; blank uses the caller event SHA.
       source_ref:
         description: 'Branch or commit SHA to validate (blank uses triggering SHA)'
         required: false
         type: string
         default: ''
+    # Use "." for a standalone SBB; specify a relative directory for Xplore.
       validation_path:
         description: 'Directory to validate; use . for an individual SBB repository'
         required: false
         type: string
         default: '.'
 
+# Read-only source access; private submodules may need extra credentials.
 permissions:
   contents: read
 
@@ -28,6 +35,8 @@ jobs:
           submodules: false
           persist-credentials: true
 
+    # Reject unsafe paths and initialize only the requested submodule when
+      # the selected directory is a gitlink (mode 160000).
       - name: Prepare validation directory
         shell: bash
         env:
@@ -54,6 +63,8 @@ jobs:
             exit 1
           fi
 
+    # Retrieve the centrally maintained validation script without replacing
+      # the calling repository checkout.
       - name: Checkout central validation repository
         uses: actions/checkout@v4
         with:
@@ -62,6 +73,7 @@ jobs:
           path: .validation-tools
           persist-credentials: false
 
+    # Produce an explicit Actions error if the shared script is unavailable.
       - name: Verify validation script
         shell: bash
         run: |
@@ -71,6 +83,7 @@ jobs:
             exit 1
           }
 
+    # Run shared checks against the requested directory; propagate failures.
       - name: Run SBB validation
         shell: bash
         env:
