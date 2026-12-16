@@ -66,7 +66,7 @@ Add a Markdown homepage under `docs/` or `doc/`. Nested paths are supported:
 my-sbb/
 ├── .github/workflows/
 │   ├── repo-validate.yml
-│   └── build-deploy-github-page.yml
+│   └── convert-doc-publish-github-io.yml
 └── docs/
     ├── README.md
     └── images/
@@ -107,7 +107,7 @@ The typical project Pages URL is `https://renesas.github.io/<sbb-repo>/`, subjec
 
 ### Automatic deployment
 
-A push to `main` starts the Pages caller when files under `docs/**`, `doc/**`, or `.github/workflows/build-deploy-github-page.yml` change. The triggering commit is used as the source. If multiple Markdown files exist, the current caller needs a configured homepage selection for unattended runs; otherwise the build fails with an explicit error.
+A push to `main` starts the Pages caller when files under `docs/**`, `doc/**`, or `.github/workflows/convert-doc-publish-github-io.yml` change. The triggering commit is used as the source. If multiple Markdown files exist, the current caller needs a configured homepage selection for unattended runs; otherwise the build fails with an explicit error.
 
 ### Manual deployment of a branch or SHA
 
