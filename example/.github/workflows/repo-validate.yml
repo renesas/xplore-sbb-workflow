@@ -1,0 +1,33 @@
+name: "🛡️Validate Repository"
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Optional SBB branch to validate (leave blank for triggering commit)'
+        required: false
+        type: string
+        default: ''
+      commit_sha:
+        description: 'Optional full SBB commit SHA (overrides branch)'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repo-validation-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate SBB directory
+    uses: renesas/xplore-sbb-workflow/.github/workflows/validate-sbb.yml@main
+    with:
+      validation_path: "."

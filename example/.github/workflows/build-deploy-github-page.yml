@@ -1,0 +1,33 @@
+# Install in each SBB repository at .github/workflows/build-deploy-github-page.yml
+name: "🌐 Build and Deploy GitHub Page"
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'doc/**'
+      - '.github/workflows/build-deploy-github-page.yml'
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: 'Branch or commit SHA to publish (leave blank to use the selected branch/commit)'
+        required: false
+        type: string
+        default: ''
+      homepage_md:
+        description: 'Optional Markdown homepage (e.g. docs/README.md)'
+        required: false
+        type: string
+        default: ''        
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  publish:
+    uses: renesas/xplore-sbb-workflow/.github/workflows/build-deploy-github-page.yml@main
+    with:
+      homepage_md: ${{ inputs.homepage_md || '' }}
+      source_ref: ${{ inputs.source_ref || github.sha }}
