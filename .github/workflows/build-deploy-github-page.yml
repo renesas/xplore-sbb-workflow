@@ -1,13 +1,40 @@
-# Central reusable workflow in renesas/xplore-sbb-workflow.
-# Call from an SBB repository using jobs.<id>.uses.
-# Builds the caller's docs/ or doc/ and deploys Pages to the caller repository.
-# Requires GitHub Pages source = GitHub Actions in the caller repository.
-# Multiple Markdown files require homepage_md to select one.
-# Requires nonempty xplore-doc-style.css in the selected docs/ or doc/ root.
+# Reusable workflow for renesas/xplore-sbb-workflow.
+# The stylesheet is maintained at docs/xplore-doc-style.css in this central repository.
 name: "Build and Deploy Github Page"
+
+on:
+  workflow_call:
+    inputs:
+      homepage_md:
+        description: "Optional Markdown homepage under docs/ or doc/"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout calling SBB repository
         uses: actions/checkout@v6
         with:
           submodules: false
+      - name: Checkout central stylesheet
+        uses: actions/checkout@v6
+        with:
+          repository: renesas/xplore-sbb-workflow
+          ref: main
+          path: .central-pages-tools
+          persist-credentials: false
       - name: Prepare Jekyll source
         shell: bash
         env:
@@ -35,14 +62,16 @@ name: "Build and Deploy Github Page"
               raise SystemExit(f'::error::Expected exactly one Markdown file under doc/ or docs/; found {len(files)}. Set the homepage_md input to select one.')
 
           source = next(r for r in roots if selected.is_relative_to(r))
-          stylesheet = source / 'xplore-doc-style.css'
+          stylesheet = Path('.central-pages-tools/docs/xplore-doc-style.css').resolve()
           if not stylesheet.is_file() or not stylesheet.stat().st_size:
-              raise SystemExit(f'::error::Missing or empty {stylesheet.relative_to(Path.cwd())}')
+              raise SystemExit('::error::Missing or empty central stylesheet: docs/xplore-doc-style.css in renesas/xplore-sbb-workflow')
 
           site = Path('.pages-source').resolve()
           if site.exists():
               shutil.rmtree(site)
           shutil.copytree(source, site)
+          # Always use the centrally maintained CSS, even if the SBB has a local copy.
+          shutil.copy2(stylesheet, site / 'xplore-doc-style.css')
           # Only the selected Markdown is published; retain every other asset.
           for path in site.rglob('*'):
               if path.is_file() and path.suffix.lower() in ('.md', '.markdown'):
