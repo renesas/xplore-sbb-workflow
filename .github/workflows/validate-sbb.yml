@@ -85,9 +85,36 @@ jobs:
 
     # Run shared checks against the requested directory; propagate failures.
       - name: Run SBB validation
+        id: validation
         shell: bash
         env:
           VALIDATION_PATH: ${{ inputs.validation_path }}
         run: |
           set -euo pipefail
           bash .validation-tools/.github/scripts/validate-sbb-directory.sh "$VALIDATION_PATH"
+
+      - name: Record validation result
+        if: always()
+        shell: bash
+        env:
+          VALIDATION_PATH: ${{ inputs.validation_path }}
+          SOURCE_REF: ${{ inputs.source_ref || github.sha }}
+          CHECK_RESULT: ${{ steps.validation.outcome }}
+        run: |
+          python3 - <<'PYREPORT'
+          import os,json,pathlib,datetime
+          obj={'schema_version':1,'stage':'directory_validation','status':'passed' if os.environ['CHECK_RESULT']=='success' else 'failed','sbb_path':os.environ['VALIDATION_PATH'],'commit_sha':os.environ['SOURCE_REF'],'timestamp':datetime.datetime.now(datetime.timezone.utc).isoformat(),'workflow_run_id':int(os.environ['GITHUB_RUN_ID']),'repository':os.environ['GITHUB_REPOSITORY']}
+          pathlib.Path('validation-event.json').write_text(json.dumps(obj,indent=2))
+          PYREPORT
+      - name: Unique validation artifact name
+        id: reportid
+        if: always()
+        env:
+          VALIDATION_PATH: ${{ inputs.validation_path }}
+        run: echo "name=sbb-validation-$(printf %s "$VALIDATION_PATH" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ steps.reportid.outputs.name }}
+          path: validation-event.json
+          retention-days: 30
