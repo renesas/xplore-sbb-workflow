@@ -79,14 +79,6 @@
         <category>Lighting Control</category>
         <sbbType>Product Enabling Software</sbbType>
       </identity>
-      <description>
-        <summary>Hardware-accelerated smooth LED brightness and color-temperature control using GPT PWM, DMAC, and ELC. Supports transitions between predefined brightness levels with minimal CPU involvement.</summary>
-      </description>
-      <classification>
-        <domain>Lighting</domain>
-        <technology>PWM Control</technology>
-        <subCategory>LED Bulbs Dimming</subCategory>
-      </classification>
       <supportedBoards>
         <board>
           <name>FPB-RA4E2</name>
@@ -97,7 +89,15 @@
           <projectType>EXAMPLE</projectType>
           <projectSourceType>CMAKE</projectSourceType>
         </board>
-      </supportedBoards>
+      </supportedBoards>      
+      <description>
+        <summary>Hardware-accelerated smooth LED brightness and color-temperature control using GPT PWM, DMAC, and ELC. Supports transitions between predefined brightness levels with minimal CPU involvement.</summary>
+      </description>
+      <classification>
+        <domain>Lighting</domain>
+        <technology>PWM Control</technology>
+        <subCategory>LED Bulbs Dimming</subCategory>
+      </classification>
       <dependencies>
         <dependency>R_GPT</dependency>
         <dependency>R_DMAC</dependency>
