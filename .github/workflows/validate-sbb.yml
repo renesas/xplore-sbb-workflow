@@ -83,12 +83,21 @@ jobs:
             exit 1
           }
 
+    # Read centrally managed configuration from the checked-out workflow repository.
+      - name: Load central artifact version
+        shell: bash
+        run: |
+          set -euo pipefail
+          config=.validation-tools/.github/config/sbb-validation.env
+          test -f "$config" || { echo "::error::Missing $config"; exit 1; }
+          version="$(sed -nE 's/^ARTIFACT_VERSION=([A-Za-z0-9._-]+)$/\1/p' "$config")"
+          [[ -n "$version" ]] || { echo '::error::Invalid central ARTIFACT_VERSION'; exit 1; }
+          echo "ARTIFACT_VERSION=$version" >> "$GITHUB_ENV"
     # Run shared checks against the requested directory; propagate failures.
       - name: Run SBB validation
         shell: bash
         env:
           VALIDATION_PATH: ${{ inputs.validation_path }}
-          ARTIFACT_VERSION: ${{ vars.ARTIFACT_VERSION }}
         run: |
           set -euo pipefail
           bash .validation-tools/.github/scripts/validate-sbb-directory.sh "$VALIDATION_PATH"
