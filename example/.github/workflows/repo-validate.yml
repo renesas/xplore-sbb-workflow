@@ -1,46 +1,103 @@
-# SBB repository validation entry point.
-# Calls the shared Xplore SBB validation workflow against this repository root.
-name: "🛡️Validate Repository"
+# Reusable SBB validation workflow for individual SBB repositories and
+# selected SBB directories in the Xplore parent repository.
+# Validation rules live in the shared validate-sbb-directory.sh script.
+name: "🔍 SBB Validation"
 
 on:
-  # Validate proposed changes on pull requests.
-  pull_request:
-  # Validate changes pushed to main.
-  push:
-    branches:
-      - main
-  # Allow manual validation of a selected branch or full commit SHA.
-  workflow_dispatch:
+  # The calling workflow supplies the revision and directory to validate.
+  workflow_call:
     inputs:
-      # Optional branch to validate; used when no commit SHA is provided.
-      branch:
-        description: 'Optional SBB branch to validate (leave blank for triggering commit)'
+    # Optional branch or commit SHA; blank uses the caller event SHA.
+      source_ref:
+        description: 'Branch or commit SHA to validate (blank uses triggering SHA)'
         required: false
         type: string
         default: ''
-      # Optional full commit SHA; takes precedence over branch.
-      commit_sha:
-        description: 'Optional full SBB commit SHA (overrides branch)'
+    # Use "." for a standalone SBB; specify a relative directory for Xplore.
+      validation_path:
+        description: 'Directory to validate; use . for an individual SBB repository'
         required: false
         type: string
-        default: ''
+        default: '.'
 
-# Read-only access is sufficient for the validation caller.
+# Read-only source access; private submodules may need extra credentials.
 permissions:
   contents: read
 
-# Cancel an older run for the same PR or ref when a new run starts.
-concurrency:
-  group: repo-validation-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  # Delegate validation to the central workflow, targeting repository root.
-  # Revision precedence: commit_sha > branch > triggering commit SHA.
-  # Automatic push and PR runs retain their triggering revision.
   validate:
-    name: Validate SBB directory
-    uses: renesas/xplore-sbb-workflow/.github/workflows/validate-sbb.yml@main
-    with:
-      validation_path: "."
-      source_ref: ${{ inputs.commit_sha || inputs.branch || github.sha }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout calling repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref || github.sha }}
+          submodules: false
+          persist-credentials: true
+
+    # Reject unsafe paths and initialize only the requested submodule when
+      # the selected directory is a gitlink (mode 160000).
+      - name: Prepare validation directory
+        shell: bash
+        env:
+          VALIDATION_PATH: ${{ inputs.validation_path }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$VALIDATION_PATH" || "$VALIDATION_PATH" == /* || "$VALIDATION_PATH" == *'..'* ]]; then
+            echo "::error::Invalid validation path: $VALIDATION_PATH"
+            exit 1
+          fi
+          if [[ "$VALIDATION_PATH" == '.' ]]; then
+            echo 'Validating the calling SBB repository root.'
+          else
+            # In Xplore, initialize only the selected gitlink, not every SBB.
+            # An ordinary directory can also be validated directly.
+            mode="$(git ls-files --stage -- "$VALIDATION_PATH" | awk -v p="$VALIDATION_PATH" '$4 == p {print $1; exit}')"
+            if [[ "$mode" == 160000 ]]; then
+              echo "Initializing selected submodule: $VALIDATION_PATH"
+              git submodule update --init --recursive -- "$VALIDATION_PATH"
+            fi
+          fi
+          if [[ ! -d "$VALIDATION_PATH" ]]; then
+            echo "::error::Validation directory not found: $VALIDATION_PATH"
+            exit 1
+          fi
+
+    # Retrieve the centrally maintained validation script without replacing
+      # the calling repository checkout.
+      - name: Checkout central validation repository
+        uses: actions/checkout@v4
+        with:
+          repository: renesas/xplore-sbb-workflow
+          ref: main
+          path: .validation-tools
+          persist-credentials: false
+
+    # Produce an explicit Actions error if the shared script is unavailable.
+      - name: Verify validation script
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f .validation-tools/.github/scripts/validate-sbb-directory.sh || {
+            echo '::error::Missing central validation script at .github/scripts/validate-sbb-directory.sh'
+            exit 1
+          }
+
+    # Read centrally managed configuration from the checked-out workflow repository.
+      - name: Load central artifact version
+        shell: bash
+        run: |
+          set -euo pipefail
+          config=.validation-tools/.github/config/sbb-validation.env
+          test -f "$config" || { echo "::error::Missing $config"; exit 1; }
+          version="$(sed -nE 's/^ARTIFACT_VERSION=([A-Za-z0-9._-]+)$/\1/p' "$config")"
+          [[ -n "$version" ]] || { echo '::error::Invalid central ARTIFACT_VERSION'; exit 1; }
+          echo "ARTIFACT_VERSION=$version" >> "$GITHUB_ENV"
+    # Run shared checks against the requested directory; propagate failures.
+      - name: Run SBB validation
+        shell: bash
+        env:
+          VALIDATION_PATH: ${{ inputs.validation_path }}
+        run: |
+          set -euo pipefail
+          bash .validation-tools/.github/scripts/validate-sbb-directory.sh "$VALIDATION_PATH"
