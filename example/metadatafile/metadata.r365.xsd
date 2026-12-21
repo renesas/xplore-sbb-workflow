@@ -1,0 +1,287 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:annotation>
+    <xs:documentation>SBB metadata schema based on RS Metadata Framework section 4.2 (hierarchy, cardinality, and sequence) and section 5.1 (populated XML example). The schema uses no target namespace, matching the reference XML. Board field names follow the casing in sections 4.2 and 5.1, not section 4.1. The release date uses xs:date; other scalar values remain strings without enumerations or fixed versions. The customMetric name attribute is supported as shown in section 5.1 and left optional because section 4.2 does not require it.</xs:documentation>
+  </xs:annotation>
+  <xs:complexType name="CustomMetricType">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="name" type="xs:string" use="optional"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+  <xs:element name="sbbMetadata">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="releaseMetadata">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="sbbName" type="xs:string"/>
+              <xs:element name="version" type="xs:string"/>
+              <xs:element name="releaseDate" type="xs:date"/>
+              <xs:element name="releaseType" type="xs:string"/>
+              <xs:element name="metadataSchemaVersion">
+				<xs:simpleType>
+					<xs:restriction base="xs:string">
+						<xs:enumeration value="1.0"/>
+					</xs:restriction>
+				</xs:simpleType>
+			  </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="discoveryMetadata">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="targetProducts">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="productFamily" type="xs:string"/>
+                    <xs:element name="productSeries" minOccurs="0" type="xs:string"/>
+                    <xs:element name="supportedDevices" minOccurs="0">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="device" maxOccurs="unbounded">
+                            <xs:complexType>
+                              <xs:sequence>
+                                <xs:element name="family" type="xs:string"/>
+                                <xs:element name="series" type="xs:string"/>
+                                <xs:element name="group" type="xs:string"/>
+                              </xs:sequence>
+                            </xs:complexType>
+                          </xs:element>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+              <xs:element name="targetMarkets">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="market" maxOccurs="unbounded" type="xs:string"/>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+              <xs:element name="endApplications">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="application" maxOccurs="unbounded" type="xs:string"/>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+              <xs:element name="functionalTags">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="tag" maxOccurs="unbounded" type="xs:string"/>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+              <xs:element name="hardwareInterfaces" minOccurs="0">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="requiredPeripherals" minOccurs="0">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="peripheral" maxOccurs="unbounded" type="xs:string"/>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                    <xs:element name="inputSignals" minOccurs="0">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="signal" maxOccurs="unbounded" type="xs:string"/>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                    <xs:element name="outputSignals" minOccurs="0">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="signal" maxOccurs="unbounded" type="xs:string"/>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                    <xs:element name="connectedDevices" minOccurs="0">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="device" maxOccurs="unbounded" type="xs:string"/>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="descriptiveMetadata">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="anatomicalMetadata">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="identity">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="name" type="xs:string"/>
+                          <xs:element name="shortName" minOccurs="0" type="xs:string"/>
+                          <xs:element name="category" minOccurs="0" type="xs:string"/>
+                          <xs:element name="sbbType" minOccurs="0" type="xs:string"/>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                    <xs:element name="description">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="summary" type="xs:string"/>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                    <xs:element name="classification" minOccurs="0">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="domain" minOccurs="0" type="xs:string"/>
+                          <xs:element name="technology" minOccurs="0" type="xs:string"/>
+                          <xs:element name="subCategory" minOccurs="0" type="xs:string"/>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                    <xs:element name="supportedBoards" minOccurs="0">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="board" maxOccurs="unbounded">
+                            <xs:complexType>
+                              <xs:sequence>
+                                <xs:element name="name" type="xs:string"/>
+                                <xs:element name="projectDirectory" type="xs:string"/>
+                                <xs:element name="toolchain" type="xs:string"/>
+                                <xs:element name="toolchainVersion" type="xs:string"/>
+                                <xs:element name="artifactVersion" type="xs:string"/>
+                                <xs:element name="projectType" type="xs:string"/>
+                                <xs:element name="projectSourceType" type="xs:string"/>
+                              </xs:sequence>
+                            </xs:complexType>
+                          </xs:element>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                    <xs:element name="dependencies" minOccurs="0">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="dependency" maxOccurs="unbounded" type="xs:string"/>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                    <xs:element name="hardwareRequirements" minOccurs="0">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="requirement" maxOccurs="unbounded" type="xs:string"/>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                    <xs:element name="artifacts" minOccurs="0">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="artifact" maxOccurs="unbounded" type="xs:string"/>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                    <xs:element name="documentation" minOccurs="0">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="document" maxOccurs="unbounded" type="xs:string"/>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+              <xs:element name="behavioralMetadata">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="capabilities">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="capability" maxOccurs="unbounded" type="xs:string"/>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                    <xs:element name="publicInterfaces" minOccurs="0">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="interface" maxOccurs="unbounded" type="xs:string"/>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                    <xs:element name="configuration" minOccurs="0">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="parameter" maxOccurs="unbounded" type="xs:string"/>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                    <xs:element name="executionModel" minOccurs="0">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="initialization" minOccurs="0" type="xs:string"/>
+                          <xs:element name="runtimeBehavior" minOccurs="0" type="xs:string"/>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                    <xs:element name="useCases" minOccurs="0">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="useCase" maxOccurs="unbounded" type="xs:string"/>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+              <xs:element name="performanceMetadata">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="performanceCharacteristics" minOccurs="0">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="latency" minOccurs="0" type="xs:string"/>
+                          <xs:element name="throughput" minOccurs="0" type="xs:string"/>
+                          <xs:element name="memoryUsage" minOccurs="0" type="xs:string"/>
+                          <xs:element name="operatingRange" minOccurs="0" type="xs:string"/>
+                          <xs:element name="customMetric" minOccurs="0" maxOccurs="unbounded" type="CustomMetricType"/>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                    <xs:element name="resources" minOccurs="0">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="resource" maxOccurs="unbounded" type="xs:string"/>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                    <xs:element name="validation" minOccurs="0">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="validationCase" minOccurs="0" maxOccurs="unbounded">
+                            <xs:complexType>
+                              <xs:sequence>
+                                <xs:element name="validatedBoard" minOccurs="0" type="xs:string"/>
+                                <xs:element name="validatedDevice" minOccurs="0" type="xs:string"/>
+                                <xs:element name="validatedConfiguration" minOccurs="0" type="xs:string"/>
+                                <xs:element name="testResult" minOccurs="0" maxOccurs="unbounded" type="xs:string"/>
+                              </xs:sequence>
+                            </xs:complexType>
+                          </xs:element>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>
