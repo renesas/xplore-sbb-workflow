@@ -88,6 +88,7 @@ jobs:
         shell: bash
         env:
           VALIDATION_PATH: ${{ inputs.validation_path }}
+          ARTIFACT_VERSION: ${{ vars.ARTIFACT_VERSION }}
         run: |
           set -euo pipefail
           bash .validation-tools/.github/scripts/validate-sbb-directory.sh "$VALIDATION_PATH"
