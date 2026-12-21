@@ -62,60 +62,38 @@ if ! [[ $HAS_PES_WORD -eq 0 ]]; then
   status=1
 fi
 
-# Validate supported board metadata and artifact version using Python's XML parser.
-# ARTIFACT_VERSION is supplied by the calling environment (for example, GitHub Actions vars).
+# Check supported boards against centrally managed ARTIFACT_VERSION.
 if [[ -s "$SUBMODULE_DIR/metadata.r365.xml" ]]; then
-  if ! python3 - "$SUBMODULE_DIR/metadata.r365.xml" "$SUBMODULE_DIR" <<'PYXML'
-import os
-import re
-import sys
-import xml.etree.ElementTree as ET
+  if ! python3 - "$SUBMODULE_DIR" <<'PYXML'
+import os, sys, re
 from pathlib import Path
-
-metadata, root_dir = sys.argv[1:]
-errors = []
+import xml.etree.ElementTree as ET
+base = Path(sys.argv[1]); errors=[]
 try:
-    root = ET.parse(metadata).getroot()
-except ET.ParseError as exc:
-    print(f"Invalid metadata XML: {exc}", file=sys.stderr)
-    sys.exit(1)
-
-boards = root.findall('./descriptiveMetadata/anatomicalMetadata/supportedBoards/board')
-if not boards:
-    errors.append('Missing supportedBoards/board entries')
-seen = set()
-expected_version = os.environ.get('ARTIFACT_VERSION', '').strip()
-if not expected_version:
-    errors.append('ARTIFACT_VERSION environment variable is not set')
-for index, board in enumerate(boards, 1):
-    name = (board.findtext('name') or '').strip()
-    directory = (board.findtext('projectDirectory') or '').strip()
-    version = (board.findtext('artifactVersion') or '').strip()
-    label = f'board #{index}'
-    if not name:
-        errors.append(f'{label}: missing or empty <name>')
-    elif not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]*', name):
-        errors.append(f'{label}: invalid board <name> {name!r}')
-    elif name in seen:
-        errors.append(f'{label}: duplicate board <name> {name!r}')
+    root=ET.parse(base/'metadata.r365.xml').getroot()
+except ET.ParseError as e:
+    sys.exit(f'Invalid metadata XML: {e}')
+boards=root.findall('./descriptiveMetadata/anatomicalMetadata/supportedBoards/board')
+if not boards: errors.append('No supported boards found')
+expected=os.getenv('ARTIFACT_VERSION','').strip()
+if not expected: errors.append('Central ARTIFACT_VERSION is missing')
+seen=set()
+for i,board in enumerate(boards,1):
+    name=(board.findtext('name') or '').strip()
+    directory=(board.findtext('projectDirectory') or '').strip()
+    version=(board.findtext('artifactVersion') or '').strip()
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]*',name): errors.append(f'Board {i}: invalid name {name!r}')
+    if name in seen: errors.append(f'Board {i}: duplicate name {name!r}')
     seen.add(name)
-    if not directory:
-        errors.append(f'{label} ({name}): missing <projectDirectory>')
-    elif Path(directory).is_absolute() or '..' in Path(directory).parts:
-        errors.append(f'{label} ({name}): unsafe <projectDirectory> {directory!r}')
-    elif not (Path(root_dir) / 'examples' / 'vscode' / directory).is_dir():
-        errors.append(f'{label} ({name}): project directory not found under examples/vscode: {directory}')
-    if not version:
-        errors.append(f'{label} ({name}): missing <artifactVersion>')
-    elif expected_version and version != expected_version:
-        errors.append(f'{label} ({name}): artifactVersion {version!r} != ARTIFACT_VERSION {expected_version!r}')
-for error in errors:
-    print(f'Metadata validation error: {error}', file=sys.stderr)
-sys.exit(1 if errors else 0)
+    path=Path(directory)
+    if not directory or path.is_absolute() or '..' in path.parts or not (base/'examples/vscode'/path).is_dir():
+        errors.append(f'Board {i} ({name}): invalid or missing projectDirectory {directory!r}')
+    if not version or (expected and version != expected):
+        errors.append(f'Board {i} ({name}): artifactVersion {version!r} does not match {expected!r}')
+for error in errors: print('Metadata validation error:',error,file=sys.stderr)
+sys.exit(bool(errors))
 PYXML
-  then
-    status=1
-  fi
+  then status=1; fi
 fi
 exit $status
  
